@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Furnace + AC Offer - Appointment Scheduler</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons (only for checkmark) -->
+    <script type="module" src="https://unpkg.com/lucide@latest"></script>
+    <style>
+      /* Custom styles for professional look and feel */
+      body {
+          font-family: 'Inter', sans-serif;
+          /* Light blue background for the entire page */
+          background-color: #e6f0fa;
+      }
+      .step-container {
+          transition: opacity 0.3s ease-in-out;
+      }
+      .primary-btn {
+          /* PRIMARY BUTTON COLOR: #01599a */
+          background-color: #01599a;
+          transition: background-color 0.2s;
+      }
+      .primary-btn:hover {
+          /* Slightly darker blue on hover */
+          background-color: #014c81;
+      }
+      /* Style for the two-column card in Step 1 */
+      .promo-card {
+          box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.2);
+          border: 1px solid #dbeafe; /* Light blue border */
+      }
+      /* Message box styles */
+      #message-box {
+          z-index: 1000;
+          background-color: rgba(0, 0, 0, 0.6);
+      }
+      /* Custom style for the selected icon state */
+      .selected-icon-state {
+        border-color: #01599a !important; /* Use primary button color for border */
+        background-color: #eff6ff; /* Light blue tint for selected background */
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+      }
+      /* Custom style for the selected icon checkmark */
+      .selected-checkmark-bg {
+        background-color: #01599a; /* Use primary button color for checkmark background */
+      }
+      /* Ensure SVG fill/stroke colors are controlled by the surrounding text color for dynamic coloring */
+      .icon-svg-wrapper svg {
+          fill: currentColor;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen flex items-center justify-center p-2 sm:p-4">
+    <!-- Increased max-width for the visual impact of the new Step 1 design -->
+    <div id="app" class="w-full max-w-4xl">
+      <!-- Header for the entire flow -->
+      <header class="text-center mb-6 px-2">
+        <!-- Logo with updated responsive classes -->
+        <img
+          class="rhc-logo block mx-auto max-w-[200px] w-full"
+          src="https://reliancehomecomfort.com/wp-content/uploads/2023/11/RHC-logo-4C.png"
+          alt="Reliance Home Comfort Logo"
+        />
+        <div
+          id="step-tracker"
+          class="mt-4 flex justify-between items-center text-xs sm:text-sm font-semibold text-gray-500"
+        >
+          <span id="step-label">Step 1 of 5</span>
+          <span id="status-message" class="text-[#01599a]">Review Offer & Start</span>
+        </div>
+        <div class="h-1 bg-gray-200 rounded-full mt-2">
+          <div
+            id="progress-bar"
+            class="h-1 bg-[#01599a] rounded-full transition-all duration-300"
+            style="width: 20%;"
+          ></div>
+        </div>
+      </header>
+
+      <!-- Removed generic card background here, now applied inside each step -->
+      <div id="form-card">
+        <!-- Step Containers - Background: #f6f7f7 -->
+        <div id="step-1" class="step-container"></div>
+        <div
+          id="step-2"
+          class="step-container hidden bg-[#f6f7f7] p-6 md:p-8 rounded-xl shadow-lg"
+        ></div>
+        <div
+          id="step-3"
+          class="step-container hidden bg-[#f6f7f7] p-6 md:p-8 rounded-xl shadow-lg"
+        ></div>
+        <div
+          id="step-4"
+          class="step-container hidden bg-[#f6f7f7] p-6 md:p-8 rounded-xl shadow-lg"
+        ></div>
+        <div
+          id="step-5"
+          class="step-container hidden bg-[#f6f7f7] p-6 md:p-8 rounded-xl shadow-lg"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Custom Message Box Modal -->
+    <div id="message-box" class="fixed inset-0 hidden items-center justify-center p-4">
+      <div
+        class="bg-white p-6 rounded-lg shadow-2xl w-full max-w-sm transform scale-100 transition-transform duration-300"
+      >
+        <h3 class="text-xl font-bold text-red-600 mb-3">Validation Required</h3>
+        <p id="message-box-content" class="text-gray-700 mb-5"></p>
+        <button
+          onclick="hideMessage()"
+          class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 rounded-lg transition duration-150"
+        >
+          Got It
+        </button>
+      </div>
+    </div>
+
+    <script>
+      // Global State Management
+      let state = {
+          currentStep: 1,
+          formData: {
+              name: '',
+              address: '',
+              phone: '',
+              email: '',
+              appointmentDate: '',
+              appointmentTime: '',
+              upsells: [],
+          },
+      };
+
+      const steps = [
+          { id: 1, title: "Offer Review", status: "Review Offer & Start", progress: 20 },
+          { id: 2, title: "Date & Time Selection", status: "Selecting Appointment", progress: 40 },
+          { id: 3, title: "Customer Info Form", status: "Confirming Details", progress: 60 },
+          { id: 4, title: "Booking Confirmation", status: "Booking Complete", progress: 80 },
+          { id: 5, title: "Optional Upgrades", status: "Exploring Upgrades", progress: 100 },
+      ];
+
+      // --- Message Box Functions (Replaces alert()) ---
+
+      function showMessage(message) {
+          document.getElementById('message-box-content').textContent = message;
+          document.getElementById('message-box').classList.remove('hidden');
+          document.getElementById('message-box').classList.add('flex');
+      }
+
+      function hideMessage() {
+          document.getElementById('message-box').classList.add('hidden');
+          document.getElementById('message-box').classList.remove('flex');
+      }
+
+      // --- Upsell Configuration (Embedded SVG Icons) ---
+      // Reverted to embedded SVGs to ensure visual stability and color control,
+      // as external/local file loading is unreliable in this environment.
+      const upsellOptionsData = [
+          {
+              label: 'Water Purification',
+              // Simplified SVG structure for embedding
+              svg: `<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" class="w-full h-full"><path d="M25 5A20 20 0 0 0 5 25c0 10.95 20 24 20 24s20-13.05 20-24A20 20 0 0 0 25 5zm0 30c-5 0-9-4-9-9s4-9 9-9 9 4 9 9-4 9-9 9z"/><path fill="#fff" d="M25 35c-5 0-9-4-9-9s4-9 9-9 9 4 9 9-4 9-9 9z"/><circle cx="25" cy="26" r="5" fill="#fff"/><path fill="#01599a" d="M22.5 18h5v10h-5zM17 24h5v4h-5zM33 24h-5v4h5z"/></svg>`
+          },
+          {
+              label: 'Water Heaters',
+              svg: `<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" class="w-full h-full"><path d="M12 40h26c1.1 0 2-.9 2-2V12c0-1.1-.9-2-2-2H12c-1.1 0-2 .9-2 2v26c0 1.1.9 2 2 2zM15 15h20v10H15V15zm0 13h20v10H15V28zM25 35c1.38 0 2.5-1.12 2.5-2.5S26.38 30 25 30s-2.5 1.12-2.5 2.5 1.12 2.5 2.5 2.5z"/></svg>`
+          },
+          {
+              label: 'Smart Home',
+              svg: `<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" class="w-full h-full"><path d="M25 5L10 18v27h30V18L25 5zm5 35H20V25h10v15zm0-22h-10v-3h10v3zM25 22c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>`
+          },
+          {
+              label: 'Air Purification',
+              svg: `<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" class="w-full h-full"><path d="M25 5c-8.28 0-15 6.72-15 15v5h5v-5c0-5.52 4.48-10 10-10s10 4.48 10 10v5h5v-5c0-8.28-6.72-15-15-15zM10 25h30v5H10v-5zm0 10h30v5H10v-5zM15 45h20v-5H15v5z"/></svg>`
+          },
+          {
+              label: 'Generators',
+              svg: `<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg" class="w-full h-full"><path d="M40 10H10c-1.1 0-2 .9-2 2v26c0 1.1.9 2 2 2h30c1.1 0 2-.9 2-2V12c0-1.1-.9-2-2-2zM25 35c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zM35 15H15v5h20v-5zM35 23H15v2h20v-2zM40 17H38v-2h2v2zM12 17H10v-2h2v2z"/></svg>`
+          }
+      ];
+
+      // Helper to render upsell icons using embedded SVGs
+      function renderUpsellCheckboxes() {
+          return upsellOptionsData.map(item => {
+              const isSelected = state.formData.upsells.includes(item.label);
+
+              // Apply custom classes based on selection state
+              const selectedClasses = isSelected
+                  ? 'selected-icon-state border-[#01599a] bg-blue-100 ring-2 ring-[#01599a] shadow-md'
+                  : 'border-gray-300 bg-white hover:border-blue-400 hover:shadow-sm';
+
+              // Icon circle: Primary color when selected, gray when unselected
+              const iconCircleClasses = isSelected
+                  ? 'selected-checkmark-bg bg-[#01599a] text-white'
+                  : 'text-gray-500 bg-gray-100';
+
+              // SVG fill color control: Set text color to white when selected, primary blue when unselected
+              const svgFillColor = isSelected ? 'text-white' : 'text-[#01599a]';
+
+
+              return `
+                  <div onclick="toggleUpsellIcon('${item.label}')"
+                      class="relative flex flex-col items-center justify-center p-3 sm:p-4 text-center border-2 rounded-xl cursor-pointer transition-all duration-200 ${selectedClasses}">
+
+                      <!-- Icon Area - Increased size classes (w-12 h-12) -->
+                      <div class="mb-2 w-12 h-12 flex items-center justify-center rounded-full ${iconCircleClasses} transition-colors duration-200">
+
+                          <!-- Embedded SVG Wrapper - Used text-color for dynamic coloring -->
+                          <div class="w-8 h-8 sm:w-10 sm:h-10 icon-svg-wrapper ${svgFillColor}">
+                              ${item.svg}
+                          </div>
+                      </div>
+
+                      <!-- Label -->
+                      <p class="text-xs font-semibold ${isSelected ? 'text-[#01599a]' : 'text-gray-700'}">
+                          ${item.label}
+                      </p>
+
+                      <!-- Selection Indicator (Checkmark) -->
+                      ${isSelected ?
+                          `<div class="absolute top-1 right-1 text-white selected-checkmark-bg rounded-full">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-circle-2 fill-[#01599a] text-white"><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 9 9 9 9 0 0 1-9 9 9 9 0 0 1-9-9z"/><path d="M9 12l2 2 4-4"/></svg>
+                          </div>` : ''
+                      }
+                  </div>
+              `;
+          }).join('');
+      }
+
+      // Handler for icon selection
+      function toggleUpsellIcon(label) {
+          const index = state.formData.upsells.indexOf(label);
+          if (index > -1) {
+              state.formData.upsells.splice(index, 1); // Deselect
+          } else {
+              state.formData.upsells.push(label); // Select
+          }
+          // Re-render Step 5 to show the updated visual state
+          renderSteps();
+          updateStepVisibility();
+      }
+
+
+      // --- Core UI Functions ---
+
+      /**
+       * Renders the content for all steps based on the specifications.
+       */
+      function renderSteps() {
+          // STEP 1: Offer Review (Mobile-first grid stacking)
+          document.getElementById('step-1').innerHTML = `
+              <div class="promo-card grid md:grid-cols-2 rounded-xl overflow-hidden">
+
+                  <!-- Left Side: Text and Form Controls -->
+                  <div class="p-4 sm:p-6 md:p-10 bg-white">
+                      <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-blue-900 leading-tight mb-4">
+                          Don't Miss the Trane - Save $2,000 Before It Leaves the Station!
+                      </h2>
+
+                      <p class="text-sm sm:text-base text-gray-600 mb-6">
+                          Are you ready to level-up your home comfort? Now is the perfect time to upgrade your equipment with an unbeatable offer! For a limited time,
+                          <span class="font-bold">save up to $2,000 on a Featured Furnace + AC System.</span> We're here to help you get the perfect system for or wide selection of top-tier models.
+                      </p>
+
+                      <button onclick="nextStep(2)" class="primary-btn w-full sm:w-auto text-white font-bold py-3 px-8 rounded-lg text-lg shadow-lg hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-blue-800/50">
+                          GET MY FREE QUOTE
+                      </button>
+                      &nbsp;
+                  </div>
+
+                  <!-- Right Side: Image/Visual Placeholder -->
+                  <div class="relative overflow-hidden flex items-center justify-center p-4 min-h-[250px] md:min-h-full"
+                      style="background-image: url('https://reliancehomecomfort.com/wp-content/uploads/2025/04/Trane_System_Offer_OCT_LP_Mobile-e1760018983107.jpg'); background-size: cover; background-position: center;">
+
+                      <!-- Added a subtle text shadow for better readability of the sticker if the image is busy -->
+                      <div class="absolute inset-0 bg-blue-500/10"></div>
+
+                      <!-- Up to $2000 OFF Sticker (positioned relative to the container) -->
+                  </div>
+              </div>
+          `;
+
+          // STEP 2: Date & Time Selection (Card styling applied to div)
+          document.getElementById('step-2').innerHTML = `
+              <h2 class="text-xl sm:text-2xl font-extrabold text-gray-900 mb-2">
+                  Select a date for your free consultation and price review
+              </h2>
+              <p class="text-sm sm:text-base text-gray-600 mb-6">
+                  Our comfort advisor will come to assess your needs, confirm eligibility for the $2,000 savings, and provide your pricing options. This appointment is free and comes with no obligation.
+              </p>
+
+              <div class="grid md:grid-cols-2 gap-4 sm:gap-6 mb-6">
+                  <div>
+                      <label for="appointmentDate" class="block text-sm font-medium text-gray-700 mb-2">
+                          Choose your day
+                      </label>
+                      <input type="date" id="appointmentDate" value="${state.formData.appointmentDate}" onchange="updateFormData(this)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-[#01599a] focus:border-[#01599a] transition duration-150 bg-white">
+                  </div>
+                  <div>
+                      <label for="appointmentTime" class="block text-sm font-medium text-gray-700 mb-2">
+                          Choose your time
+                      </label>
+                      <select id="appointmentTime" onchange="updateFormData(this)" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-[#01599a] focus:border-[#01599a] transition duration-150 bg-white">
+                          <option value="">Select a time slot</option>
+                          <option value="9:00 AM" ${state.formData.appointmentTime === '9:00 AM' ? 'selected' : ''}>9:00 AM - 10:00 AM</option>
+                          <option value="11:00 AM" ${state.formData.appointmentTime === '11:00 AM' ? 'selected' : ''}>11:00 AM - 12:00 PM</option>
+                          <option value="1:00 PM" ${state.formData.appointmentTime === '1:00 PM' ? 'selected' : ''}>1:00 PM - 2:00 PM</option>
+                          <option value="3:00 PM" ${state.formData.appointmentTime === '3:00 PM' ? 'selected' : ''}>3:00 PM - 4:00 PM</option>
+                      </select>
+                  </div>
+              </div>
+
+              <!-- Microcopy near calendar -->
+              <div class="bg-blue-100 border-l-4 border-blue-600 p-4 rounded-lg mb-8 text-xs sm:text-sm text-blue-800">
+                  <ul class="space-y-1 list-disc list-inside">
+                      <li><span class="font-semibold">🕒 Takes 30–60 minutes:</span> A quick, efficient review of your home's needs.</li>
+                      <li><span class="font-semibold">🛠 Fast Installation:</span> Could be scheduled same or next day after consultation.</li>
+                      <li><span class="font-semibold">📍 Local Licensed Advisor:</span> You'll be meeting with a certified expert in your area.</li>
+                  </ul>
+              </div>
+
+              <button onclick="nextStep(3)" class="primary-btn w-full text-white font-bold py-3 rounded-xl shadow-md disabled:opacity-50" ${!state.formData.appointmentDate || !state.formData.appointmentTime ? 'disabled' : ''}>
+                  Confirm Date & Time
+              </button>
+              <button onclick="nextStep(1, true)" class="mt-3 w-full text-gray-500 font-medium py-2 rounded-xl hover:text-gray-700 transition duration-150">
+                  ← Back to Offer Review
+              </button>
+          `;
+
+          // STEP 3: Customer Info Form (Card styling applied to div)
+          document.getElementById('step-3').innerHTML = `
+              <h2 class="text-xl sm:text-2xl font-extrabold text-gray-900 mb-2">
+                  Just a few details to prepare
+              </h2>
+              <!-- Critical UX rule: Tie form to outcome again -->
+              <div class="bg-amber-100 border-l-4 border-amber-600 p-4 rounded-lg mb-6 text-sm text-amber-800">
+                  <p class="font-semibold mb-1">Almost done—</p>
+                  <p>This information ensures your advisor arrives prepared with correct pricing, eligible rebates, and product recommendations tailored to your home.</p>
+              </div>
+
+              <div class="space-y-4 mb-6">
+                  <div>
+                      <label for="name" class="block text-sm font-medium text-gray-700">Full Name</label>
+                      <input type="text" id="name" value="${state.formData.name}" onchange="updateFormData(this)" placeholder="John Smith" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-[#01599a] focus:border-[#01599a] bg-white">
+                  </div>
+                  <div>
+                      <label for="address" class="block text-sm font-medium text-gray-700">Service Address</label>
+                      <input type="text" id="address" value="${state.formData.address}" onchange="updateFormData(this)" placeholder="123 Main St, Anytown, USA" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-[#01599a] focus:border-[#01599a] bg-white">
+                  </div>
+                  <div>
+                      <label for="phone" class="block text-sm font-medium text-gray-700">
+                          Phone Number <span class="text-xs text-red-500">(required for appointment confirmation)</span>
+                      </label>
+                      <input type="tel" id="phone" value="${state.formData.phone}" onchange="updateFormData(this)" placeholder="(555) 555-5555" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-[#01599a] focus:border-[#01599a] bg-white">
+                  </div>
+                  <div>
+                      <label for="email" class="block text-sm font-medium text-gray-700">Email Address</label>
+                      <input type="email" id="email" value="${state.formData.email}" onchange="updateFormData(this)" placeholder="john.smith@example.com" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-[#01599a] focus:border-[#01599a] bg-white">
+                  </div>
+              </div>
+
+              <p class="text-xs text-gray-500 mb-6 text-center">
+                  We will never share or sell your information.
+              </p>
+
+              <button onclick="nextStep(4)" class="primary-btn w-full text-white font-bold py-3 rounded-xl shadow-md disabled:opacity-50" ${!state.formData.name || !state.formData.address || !state.formData.phone || !state.formData.email ? 'disabled' : ''}>
+                  Complete Booking
+              </button>
+              <button onclick="nextStep(2, true)" class="mt-3 w-full text-gray-500 font-medium py-2 rounded-xl hover:text-gray-700 transition duration-150">
+                  ← Back to Date Selection
+              </button>
+          `;
+
+          // STEP 4: Confirmation Screen BEFORE Upsells (Card styling applied to div)
+          document.getElementById('step-4').innerHTML = `
+              <div class="text-center mb-8">
+                  <div class="text-6xl mb-4">🎉</div>
+                  <h2 class="text-3xl font-extrabold text-gray-900 mb-2">
+                      Your appointment is booked!
+                  </h2>
+                  <p class="text-xl text-[#01599a] font-medium">
+                      ${state.formData.name}, we look forward to seeing you.
+                  </p>
+              </div>
+
+              <div class="bg-green-100 border-l-4 border-green-600 p-5 rounded-lg mb-8 text-sm sm:text-base">
+                  <p class="text-lg font-semibold text-gray-700 mb-3">Here’s what will happen next:</p>
+                  <ul class="space-y-2 text-gray-600">
+                      <li class="flex items-start">
+                          <span class="text-green-600 mr-2 text-xl font-bold">1.</span>
+                          We’ll call/text you at ${state.formData.phone} to confirm your booking details.
+                      </li>
+                      <li class="flex items-start">
+                          <span class="text-green-600 mr-2 text-xl font-bold">2.</span>
+                          Your advisor will arrive as scheduled on <span class="font-semibold">${formatAppointment()}</span>.
+                      </li>
+                      <li class="flex items-start">
+                          <span class="text-green-600 mr-2 text-xl font-bold">3.</span>
+                          They’ll give you transparent, written pricing options for the Furnace + AC.
+                      </li>
+                      <li class="flex items-start">
+                          <span class="text-green-600 mr-2 text-xl font-bold">4.</span>
+                          You decide what works—<span class="font-bold">there’s no commitment or fee.</span>
+                      </li>
+                  </ul>
+              </div>
+
+              <p class="text-center text-gray-700 mb-6 font-medium text-sm">
+                  <span class="font-extrabold">Motivation is highest. Trust is established.</span> Let's explore more value.
+              </p>
+
+              <button onclick="nextStep(5)" class="primary-btn w-full text-white font-bold py-3 rounded-xl shadow-xl transform transition duration-150 ease-in-out hover:scale-[1.01] focus:ring-4 focus:ring-blue-800/50">
+                  Continue to Optional Upgrades
+              </button>
+          `;
+
+          // STEP 5: Upsell Stage (Additional LOBs) (Card styling applied to div)
+          document.getElementById('step-5').innerHTML = `
+              <h2 class="text-xl sm:text-2xl font-extrabold text-gray-900 mb-2 text-center">
+                  Are you interested in anything else?
+              </h2>
+              <p class="text-sm sm:text-base text-gray-600 mb-6 text-center">
+                  Select any additional systems below. Your advisor can discuss them in your free consultation!
+              </p>
+
+              <div id="upsell-checkboxes" class="grid grid-cols-2 gap-3 sm:gap-4 p-4 sm:p-6 bg-indigo-100 rounded-xl border border-indigo-300 mb-6 md:grid-cols-3">
+                  ${renderUpsellCheckboxes()}
+              </div>
+
+              <!-- Microcopy for value-driven bundling -->
+              <div class="bg-indigo-100 border-l-4 border-indigo-600 p-4 rounded-lg mb-8 text-xs sm:text-sm text-indigo-800">
+                  <p>
+                      <span class="font-semibold">Maximize Your Savings:</span> Your advisor can provide bundle pricing while they are already onsite, and often significant discounts apply when completing more than one upgrade at once.
+                  </p>
+              </div>
+
+              <button onclick="submitForm()" class="w-full text-white font-bold py-3 rounded-xl shadow-md bg-indigo-600 hover:bg-indigo-700 transition duration-150 focus:outline-none focus:ring-4 focus:ring-indigo-800/50">
+                  Finish & Confirm All Services
+              </button>
+              <button onclick="submitForm(true)" class="mt-3 w-full text-gray-500 font-medium py-2 rounded-xl hover:text-gray-700 transition duration-150">
+                  No thanks, just the Furnace + AC
+              </button>
+          `;
+      }
+
+      // Helper to format appointment date/time
+      function formatAppointment() {
+          const date = state.formData.appointmentDate ? new Date(state.formData.appointmentDate + 'T00:00:00') : null;
+          if (!date) return 'your scheduled time';
+
+          const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+          const dateStr = date.toLocaleDateString('en-US', options);
+          return `${dateStr} at ${state.formData.appointmentTime}`;
+      }
+
+      // --- Event Handlers & Logic ---
+
+      /**
+       * Updates the global formData state when an input changes.
+       * @param {HTMLElement} input - The input element that triggered the change.
+       */
+      function updateFormData(input) {
+          state.formData[input.id] = input.value;
+          // Re-render to update button disabled state
+          renderSteps();
+          updateStepVisibility();
+      }
+
+      // Handler for icon selection
+      function toggleUpsellIcon(label) {
+          const index = state.formData.upsells.indexOf(label);
+          if (index > -1) {
+              state.formData.upsells.splice(index, 1); // Deselect
+          } else {
+              state.formData.upsells.push(label); // Select
+          }
+          // Re-render Step 5 to show the updated visual state
+          renderSteps();
+          updateStepVisibility();
+      }
+
+      /**
+       * Moves the user to the next/specified step.
+       * @param {number} next - The step number to move to.
+       * @param {boolean} [back=false] - Flag to indicate movement backward.
+       */
+      function nextStep(next, back = false) {
+          const currentDiv = document.getElementById('step-' + state.currentStep);
+          const nextDiv = document.getElementById('step-' + next);
+
+          if (!nextDiv) return;
+
+          // Simple validation (can be expanded)
+          if (state.currentStep === 2 && next === 3 && (!state.formData.appointmentDate || !state.formData.appointmentTime)) {
+              showMessage('Please select both a date and a time slot to continue.');
+              return;
+          }
+          if (state.currentStep === 3 && next === 4 && (!state.formData.name || !state.formData.address || !state.formData.phone || !state.formData.email)) {
+              showMessage('All contact fields (Name, Address, Phone, Email) are required to confirm your appointment.');
+              return;
+          }
+
+          state.currentStep = next;
+          updateStepVisibility();
+      }
+
+      /**
+       * Submits the final form data (simulated).
+       */
+      function submitForm(skipUpsells = false) {
+          const finalData = {
+              ...state.formData,
+              upsells: skipUpsells ? [] : state.formData.upsells,
+              mainService: "Furnace + AC Installation/Upgrade"
+          };
+
+          console.log("--- FINAL BOOKING SUBMITTED ---");
+          console.log("Booking Status:", skipUpsells ? "Confirmed (No Upsells)" : "Confirmed (With Upsells)");
+          console.log("Appointment Date/Time:", formatAppointment());
+          console.log("Customer Info:", {
+              name: finalData.name,
+              phone: finalData.phone,
+              email: finalData.email
+          });
+          console.log("Service Address:", finalData.address);
+          console.log("Requested Upgrades (LOBs):", finalData.upsells.length > 0 ? finalData.upsells : "None requested during booking.");
+          console.log("--------------------------------");
+
+          // Visually transition to a final, permanent thank you state
+          const finalMessage = document.getElementById('step-5');
+          finalMessage.innerHTML = `
+              <div class="text-center p-8">
+                  <div class="text-6xl mb-4 text-green-500">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-thumbs-up mx-auto"><path d="M7 10v12"/><path d="M21 10V8a2 2 0 0 0-2-2h-5a2 2 0 0 1-2-2V2"/><path d="M4 11.41a2 2 0 0 0-1.41-3.41h-.58a2 2 0 0 0-.58 3.41L11 20h9V6l-3-3"/><path d="M15 15h1"/></svg>
+                  </div>
+                  <h2 class="text-3xl font-extrabold text-gray-900 mb-4">
+                      Success! Your Appointment is Locked In.
+                  </h2>
+                  <p class="text-lg text-gray-700">
+                      We have successfully processed your booking for <span class="font-semibold">${formatAppointment()}</span>.
+                  </p>
+                  <p class="text-gray-500 mt-2">
+                      Your advisor will contact you shortly to prepare for your assessment. You can now close this window.
+                  </p>
+                  ${!skipUpsells && finalData.upsells.length > 0 ? `<p class="text-sm text-indigo-600 mt-4 font-medium">Your advisor is also prepared to discuss pricing for: ${finalData.upsells.join(', ')}.</p>` : ''}
+              </div>
+          `;
+          document.getElementById('step-tracker').classList.add('hidden');
+      }
+
+      /**
+       * Updates which step div is visible and updates the progress bar/tracker.
+       */
+      function updateStepVisibility() {
+          const currentStepData = steps.find(s => s.id === state.currentStep);
+
+          steps.forEach(step => {
+              const div = document.getElementById(`step-${step.id}`);
+              if (div) {
+                  if (step.id === state.currentStep) {
+                      div.classList.remove('hidden');
+                      div.style.opacity = 1;
+                  } else {
+                      div.classList.add('hidden');
+                      div.style.opacity = 0;
+                  }
+              }
+          });
+
+          // Update tracker
+          if (currentStepData) {
+              document.getElementById('step-label').textContent = `Step ${currentStepData.id} of 5`;
+              document.getElementById('status-message').textContent = currentStepData.status;
+              document.getElementById('progress-bar').style.width = `${currentStepData.progress}%`;
+          }
+
+          // Rerender specific steps to update dynamic content (like buttons)
+          renderSteps();
+      }
+
+      // Initialize the app
+      window.onload = () => {
+          renderSteps();
+          updateStepVisibility();
+      };
+    </script>
+  </body>
+</html>
